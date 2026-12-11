@@ -32,6 +32,7 @@ class Ask(BaseModel):
     mode: str = "two-engine"
     quota: bool = True
     use_cache: bool = True
+    decoder: str | None = None      # override the default model for this request
 
 
 @app.on_event("startup")
@@ -61,8 +62,8 @@ def normalise(q: str) -> str:
     return re.sub(r"\s+", " ", q.strip().lower()).rstrip("?!. ")
 
 
-def cache_key(q: str, mode: str, quota: bool) -> str:
-    raw = f"{normalise(q)}|{mode}|{quota}|{MODEL_VERSION}|{DECODER}|{CORPUS_VERSION}"
+def cache_key(q: str, mode: str, quota: bool, decoder: str) -> str:
+    raw = f"{normalise(q)}|{mode}|{quota}|{MODEL_VERSION}|{decoder}|{CORPUS_VERSION}"
     return "answer:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -82,7 +83,8 @@ def health():
 def ask(req: Ask):
     t0 = now_ms()
     request_id = str(uuid.uuid4())
-    key = cache_key(req.question, req.mode, req.quota)
+    decoder = req.decoder or DECODER
+    key = cache_key(req.question, req.mode, req.quota, decoder)
     if req.use_cache and S["cache"] is not None:
         hit = S["cache"].get(key)
         if hit:
@@ -98,18 +100,17 @@ def ask(req: Ask):
     t2 = now_ms()
     try:
         stream = S["llm"].chat.completions.create(
-            model=DECODER, messages=build_prompt(req.question, passages), temperature=0,
+            model=decoder, messages=build_prompt(req.question, passages), temperature=0,
             max_tokens=400, stream=True, stream_options={"include_usage": True})
     except Exception as e:      # say which model failed instead of a bare 500
-        raise HTTPException(502, f"decoder '{DECODER}' failed: {e}")
-    parts, t_first, usage, model = [], None, None, DECODER
+        raise HTTPException(502, f"decoder '{decoder}' failed: {e}")
+    parts, t_first, usage, model = [], None, None, decoder
     for event in stream:
         if event.usage:
             usage = event.usage
         if event.choices and event.choices[0].delta.content:
             t_first = t_first or now_ms()
             parts.append(event.choices[0].delta.content)
-        model = event.model or model
     t3 = now_ms()
     answer = "".join(parts)
     out = {

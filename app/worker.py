@@ -34,7 +34,11 @@ def embed_page(page: dict) -> list[dict]:
 
 def run(state: dict):
     from app.common import consumer, producer
-    cons, prod = consumer("chunk-and-embed", [T_RAW]), producer()
+    # A new WORKER_GROUP makes the worker read documents.raw from the start again:
+    # that is how a full re-index is triggered. Sinks upsert, so nothing is duplicated.
+    group = os.environ.get("WORKER_GROUP", "chunk-and-embed")
+    cons, prod = consumer(group, [T_RAW]), producer()
+    state["group"] = group
     key_schema = {"type": "string", "optional": False}
     pages = n_chunks = 0
     busy = 0.0
