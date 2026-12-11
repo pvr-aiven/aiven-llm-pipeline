@@ -1,0 +1,7 @@
+{
+  "description": "The sink delivers the vector as text. Parse it into the knn_vector field.",
+  "processors": [
+    { "json": { "field": "embedding_txt", "target_field": "embedding" } },
+    { "remove": { "field": "embedding_txt" } }
+  ]
+}

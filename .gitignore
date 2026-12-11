@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+bench/results.jsonl
+raw.jsonl
+.env
+terraform/.terraform/
+*.tfstate
+*.tfstate.*
+terraform/terraform.tfvars

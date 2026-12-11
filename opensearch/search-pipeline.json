@@ -1,0 +1,6 @@
+{
+  "description": "Native hybrid search with reciprocal rank fusion, for the one-engine comparison.",
+  "phase_results_processors": [
+    { "score-ranker-processor": { "combination": { "technique": "rrf", "rank_constant": 60 } } }
+  ]
+}

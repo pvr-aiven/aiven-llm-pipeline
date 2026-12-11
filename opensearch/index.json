@@ -1,0 +1,23 @@
+{
+  "settings": {
+    "index.knn": true,
+    "index.default_pipeline": "embedding-from-text",
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "properties": {
+      "text":             { "type": "text" },
+      "heading_path":     { "type": "text" },
+      "source_authority": { "type": "keyword" },
+      "product":          { "type": "keyword" },
+      "doc_id":           { "type": "keyword" },
+      "url":              { "type": "keyword", "index": false },
+      "embedding": {
+        "type": "knn_vector",
+        "dimension": 384,
+        "method": { "name": "hnsw", "engine": "lucene", "space_type": "cosinesimil" }
+      }
+    }
+  }
+}
