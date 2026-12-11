@@ -9,6 +9,7 @@
 #   ./scripts/deploy-apps.sh
 # Defaults: REPO_URL=https://github.com/pvr-aiven/aiven-llm-pipeline, BRANCH=main, BUILD_PATH=.
 # Override them in the environment if you deploy from a fork.
+# ROLES limits the run to some programs, e.g. ROLES="fetcher worker" for the indexing path only.
 # Optional: AI_GATEWAY_API_KEY in the environment (never written to disk by this script),
 #           VCS_INTEGRATION_ID and REMOTE_REPOSITORY_ID for a private repository.
 set -euo pipefail
@@ -47,8 +48,10 @@ integration_config() {
 # PostgreSQL and Valkey present a certificate signed by the project CA.
 CA_B64=$(avn project ca-get --project "$PROJECT" --target-filepath /dev/stdout | base64 | tr -d '\n')
 
+ROLES="${ROLES:-fetcher worker api eval}"
 for entry in "${APPS[@]}"; do
   IFS=: read -r role plan needs <<<"$entry"
+  [[ " $ROLES " == *" $role "* ]] || continue
   name="$PREFIX-$role"
   env=$(jq -cn --arg role "$role" --arg ca "$CA_B64" --arg key "${AI_GATEWAY_API_KEY:-}" '
     [{key:"ROLE",value:$role,kind:"variable"},
