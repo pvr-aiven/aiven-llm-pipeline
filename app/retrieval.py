@@ -1,5 +1,5 @@
 """Two engines, four searches, reciprocal rank fusion, per-source quota."""
-import os
+import os, time
 from concurrent.futures import ThreadPoolExecutor
 
 AUTHORITIES = ("platform", "upstream")
@@ -60,24 +60,33 @@ def rrf(lists: dict[str, list[dict]]) -> list[dict]:
 
 
 def retrieve(pg, os_client, question: str, qvec: list[float], qvec_txt: str,
-             mode: str = "two-engine", quota: bool = True) -> list[dict]:
+             mode: str = "two-engine", quota: bool = True,
+             timings: dict | None = None) -> list[dict]:
     """mode: two-engine | opensearch-native | dense-only | bm25-only.
     With quota, each source is searched separately and keeps its own top QUOTA.
     Without, one global ranking of 2 * QUOTA passages."""
+    timings = timings if timings is not None else {}
     groups = AUTHORITIES if quota else (None,)
     k = PER_SEARCH if quota else PER_SEARCH * 2
     keep = QUOTA if quota else QUOTA * 2
+    def timed(fn, *args):
+        t = time.perf_counter()
+        hits = fn(*args)
+        return hits, round((time.perf_counter() - t) * 1000, 1)
+
     jobs = {}
     for a in groups:
         if mode in ("two-engine", "dense-only"):
-            jobs[(a, "dense")] = pool.submit(dense_pg, pg, qvec_txt, a, k)
+            jobs[(a, "dense")] = pool.submit(timed, dense_pg, pg, qvec_txt, a, k)
         if mode in ("two-engine", "bm25-only"):
-            jobs[(a, "bm25")] = pool.submit(bm25_os, os_client, question, a, k)
+            jobs[(a, "bm25")] = pool.submit(timed, bm25_os, os_client, question, a, k)
         if mode == "opensearch-native":
-            jobs[(a, "os-hybrid")] = pool.submit(hybrid_os, os_client, question, qvec, a, k)
+            jobs[(a, "os-hybrid")] = pool.submit(timed, hybrid_os, os_client, question, qvec, a, k)
+    done = {key: j.result() for key, j in jobs.items()}
+    timings.update({f"{a or 'all'}/{r}": ms for (a, r), (_, ms) in done.items()})
     out = []
     for a in groups:
-        fused = rrf({r: j.result() for (ga, r), j in jobs.items() if ga == a})
+        fused = rrf({r: hits for (ga, r), (hits, _) in done.items() if ga == a})
         out += fused[:keep]
     # platform passages first: that order is part of the contract with the prompt
     out.sort(key=lambda h: (h["source_authority"] != "platform", -h["score"]))

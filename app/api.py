@@ -18,7 +18,8 @@ Rules:
 1. The user runs a managed service on Aiven. When a [platform] passage and an [upstream]
    passage disagree, follow the [platform] passage, and say in one sentence that the upstream
    method exists and does not apply on a managed service.
-2. Cite the passages you used as [1], [2] after the sentences they support.
+2. After each sentence, cite the passage the fact comes from, as [1] or [2]. A command or a
+   step taken from a [platform] passage must cite that passage.
 3. If the passages do not contain the answer, reply exactly: I don't know based on the documentation I have.
 Keep the answer short and practical."""
 
@@ -91,8 +92,9 @@ def ask(req: Ask):
 
     qvec = [float(x) for x in next(iter(encoder().query_embed([req.question])))]
     t1 = now_ms()
+    search_ms = {}
     passages = retrieval.retrieve(S["pg"], S["os"], req.question, qvec, vec_txt(qvec),
-                                  req.mode, req.quota)
+                                  req.mode, req.quota, search_ms)
     t2 = now_ms()
     try:
         stream = S["llm"].chat.completions.create(
@@ -127,7 +129,8 @@ def ask(req: Ask):
         S["cache"].set(key, dumps(out), ex=CACHE_TTL)
     trace(request_id, req, out, latency, cache="miss")
     return {**out, "request_id": request_id, "cache": "miss",
-            "latency_ms": {k: round(v, 1) for k, v in latency.items()}}
+            "latency_ms": {k: round(v, 1) for k, v in latency.items()},
+            "search_ms": search_ms}
 
 
 def trace(request_id, req: Ask, out: dict, latency: dict, cache: str):

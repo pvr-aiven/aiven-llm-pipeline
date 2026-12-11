@@ -1,5 +1,5 @@
 """Shared pieces: configuration, Kafka clients, the encoder."""
-import base64, json, os, tempfile, time
+import base64, json, math, os, tempfile, time
 
 MODEL = "BAAI/bge-small-en-v1.5"
 MODEL_VERSION = "bge-small-en-v1.5"
@@ -43,12 +43,27 @@ def project_ca_file() -> str | None:
     return f.name
 
 
+def cpu_limit() -> int:
+    """CPUs this container may really use. The host has many more cores than the
+    plan allows, and ONNX Runtime sizes its thread pool on the host by default:
+    too many threads on a small quota get throttled and everything slows down."""
+    try:
+        quota, period = open("/sys/fs/cgroup/cpu.max").read().split()
+        if quota != "max":
+            return max(1, math.ceil(int(quota) / int(period)))
+    except (OSError, ValueError):
+        pass
+    return os.cpu_count() or 1
+
+
 _encoder = None
 def encoder():
     global _encoder
     if _encoder is None:
         from fastembed import TextEmbedding
-        _encoder = TextEmbedding(MODEL)
+        threads = int(os.environ.get("ENCODER_THREADS") or cpu_limit())
+        print(f"encoder: {MODEL} on {threads} thread(s), host reports {os.cpu_count()} CPUs", flush=True)
+        _encoder = TextEmbedding(MODEL, threads=threads)
     return _encoder
 
 
