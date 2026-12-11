@@ -1,7 +1,7 @@
 """The assistant API: encode, retrieve, prompt, generate, trace."""
 import hashlib, json, os, re, time, uuid
 from datetime import datetime, timezone
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from app.common import (MODEL_VERSION, T_RESULTS, encoder, vec_txt, dumps, project_ca_file,
                         now_ms, producer)
@@ -94,9 +94,12 @@ def ask(req: Ask):
     passages = retrieval.retrieve(S["pg"], S["os"], req.question, qvec, vec_txt(qvec),
                                   req.mode, req.quota)
     t2 = now_ms()
-    stream = S["llm"].chat.completions.create(
-        model=DECODER, messages=build_prompt(req.question, passages), temperature=0,
-        max_tokens=400, stream=True, stream_options={"include_usage": True})
+    try:
+        stream = S["llm"].chat.completions.create(
+            model=DECODER, messages=build_prompt(req.question, passages), temperature=0,
+            max_tokens=400, stream=True, stream_options={"include_usage": True})
+    except Exception as e:      # say which model failed instead of a bare 500
+        raise HTTPException(502, f"decoder '{DECODER}' failed: {e}")
     parts, t_first, usage, model = [], None, None, DECODER
     for event in stream:
         if event.usage:

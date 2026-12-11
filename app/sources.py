@@ -4,7 +4,9 @@ SOURCES = [
          repo="https://github.com/aiven/aiven-docs",
          paths={"kafka": ["docs/products/kafka"],
                 "postgresql": ["docs/products/postgresql"],
-                "opensearch": ["docs/products/opensearch"]},
+                "opensearch": ["docs/products/opensearch"],
+                # CLI, API and Terraform pages: where "how do I do X on Aiven" is often answered
+                "tools": ["docs/tools"]},
          ext=".md", fmt="markdown",
          url="https://aiven.io/docs/{rel}", strip_prefix="docs/"),
     dict(name="kafka", authority="upstream", license="Apache-2.0",
