@@ -7,7 +7,7 @@ from app.common import (MODEL_VERSION, T_RESULTS, encoder, vec_txt, dumps, proje
                         now_ms, producer)
 from app import retrieval
 
-DECODER = os.environ.get("DECODER_MODEL", "aiven-model")
+DECODER = os.environ.get("DECODER_MODEL", "qwen3-32b")
 CORPUS_VERSION = os.environ.get("CORPUS_VERSION", "1")
 CACHE_TTL = int(os.environ.get("CACHE_TTL", "86400"))
 

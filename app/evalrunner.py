@@ -23,7 +23,10 @@ def score(event: dict, judge=None) -> dict | None:
     used = set(filter(None, event["authority_used"].split(",")))
     grounded = -1
     if judge and not event["refused"]:
-        grounded = judge(event["question"], event["answer"], passages)
+        try:
+            grounded = judge(event["question"], event["answer"], passages)
+        except Exception as e:          # a judge failure must not stop the scoring
+            print(f"judge failed, grounded left at -1: {e}", flush=True)
     return {
         "request_id": event["request_id"],
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
@@ -49,7 +52,7 @@ def make_judge(pg):
                 "SELECT chunk_id, text FROM chunks WHERE chunk_id = ANY(%s)", [ids]).fetchall())
         ctx = "\n\n".join(f"[{p['n']}] {texts.get(p['chunk_id'], '')}" for p in passages)
         r = llm.chat.completions.create(
-            model=os.environ.get("JUDGE_MODEL", os.environ.get("DECODER_MODEL", "aiven-model")),
+            model=os.environ.get("JUDGE_MODEL", os.environ.get("DECODER_MODEL", "qwen3-32b")),
             temperature=0, max_tokens=5,
             messages=[{"role": "system", "content": JUDGE},
                       {"role": "user", "content": f"{ctx}\n\nQuestion: {question}\n\nAnswer: {answer}"}])
