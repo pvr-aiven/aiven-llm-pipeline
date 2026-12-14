@@ -158,7 +158,8 @@ function render(r) {
         const li = el("div"); const dot = el("span", "dot"); dot.style.background = color; li.append(dot, name + ": " + Math.round(ms) + " ms"); legend.append(li);
       });
     legend.append(el("div", null, "Total: " + Math.round(L.total) + " ms"));
-  } else { legend.append(el("div", null, "Served from the cache: no encoding, no search, no generation.")); }
+    bar.classList.remove("hidden");
+  } else { bar.classList.add("hidden"); legend.append(el("div", null, "Served from the cache: no encoding, no search, no generation.")); }
 
   const t = $("searches"); t.replaceChildren();
   const s = r.search_ms || {};
