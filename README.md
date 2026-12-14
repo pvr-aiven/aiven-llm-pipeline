@@ -59,6 +59,17 @@ connectors index into both stores. To fetch again, redeploy the fetcher.
 python bench/run.py https://<api-host>
 ```
 
+**Stage 4, the dashboard.**
+
+1. In Grafana, add a data source of type *ClickHouse* (the official `grafana-clickhouse-datasource` plugin):
+   server address and port of the ClickHouse service, secure connection on, and the service user
+   (see the ClickHouse service's connection information).
+2. Dashboards > New > Import, upload `grafana/dashboard.json`, and select that data source.
+
+The dashboard reads the two views created by the ClickHouse integration, `default.inference_results_mv`
+and `default.eval_scores_mv`: total time per answer, time per step, latency and tokens per configuration,
+scores per configuration, refusals and cache hits.
+
 **Tear down.** Delete the four Runtime applications first (`avn service terminate`), then `terraform destroy`.
 
 ## Local dry run
