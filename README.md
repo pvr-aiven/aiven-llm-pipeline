@@ -3,9 +3,10 @@
 Repository: https://github.com/pvr-aiven/aiven-llm-pipeline
 
 Companion code for the blog series:
-[Part 0: AI inference, explained through one question](https://aiven.io/blog/ai-inference-explained),
-[Part 1: architecture and data contracts](https://aiven.io/blog/documentation-assistant-architecture-data-contracts),
-Part 2: the build.
+
+- [Part 0: AI inference, explained through one question](https://aiven.io/blog/ai-inference-explained)
+- [Part 1: architecture and data contracts](https://aiven.io/blog/documentation-assistant-architecture-data-contracts)
+- [Part 2: the build, with numbers](https://aiven.io/blog/documentation-assistant-build-with-numbers)
 
 One container image, four programs, selected with the `ROLE` environment variable.
 
