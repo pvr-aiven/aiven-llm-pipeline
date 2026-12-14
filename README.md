@@ -75,7 +75,16 @@ The dashboard reads the two views created by the ClickHouse integration, `defaul
 and `default.eval_scores_mv`: total time per answer, time per step, latency and tokens per configuration,
 scores per configuration, refusals and cache hits.
 
-**Tear down.** Delete the four Runtime applications first (`avn service terminate`), then `terraform destroy`.
+**Tear down.** The four Runtime applications are not in Terraform, so delete them first, then destroy the platform:
+
+```
+./scripts/destroy-apps.sh                # asks for confirmation, needs AIVEN_TOKEN
+cd terraform && terraform destroy
+```
+
+`avn service terminate <name> --project <project> --force` does the same for one application.
+Run `terraform destroy` from the `terraform/` folder: anywhere else it finds no state and reports
+that no objects need to be destroyed.
 
 ## Local dry run
 
