@@ -53,6 +53,10 @@ export AI_GATEWAY_API_KEY=...     # typed in your shell, never stored in a file
 The fetcher runs once at start and fills `documents.raw`. The worker follows, then the
 connectors index into both stores. To fetch again, redeploy the fetcher.
 
+**Try it in a browser.** Open the public address of the `api` application. The page at `/` lets you ask
+a question, pick the retrieval mode, the quota and the decoder, and shows the answer, the passages
+and the timings. The API allows 120 questions per minute per client (`RATE_LIMIT_PER_MIN`), counted in Valkey.
+
 **Stage 3, measure.**
 
 ```

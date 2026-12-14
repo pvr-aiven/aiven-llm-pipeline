@@ -1,7 +1,8 @@
 """The assistant API: encode, retrieve, prompt, generate, trace."""
-import hashlib, json, os, re, time, uuid
+import hashlib, json, os, pathlib, re, time, uuid
 from datetime import datetime, timezone
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from app.common import (MODEL_VERSION, T_RESULTS, encoder, vec_txt, dumps, project_ca_file,
                         now_ms, producer)
@@ -10,6 +11,9 @@ from app import retrieval
 DECODER = os.environ.get("DECODER_MODEL", "qwen3-32b")
 CORPUS_VERSION = os.environ.get("CORPUS_VERSION", "1")
 CACHE_TTL = int(os.environ.get("CACHE_TTL", "86400"))
+DECODERS = [d for d in os.environ.get("DECODERS", "qwen3-32b,ministral-3-8b,qwen3-235b").split(",") if d]
+RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MIN", "120"))     # per client address, 0 disables
+UI = pathlib.Path(__file__).with_name("ui.html").read_text()
 
 SYSTEM = """You answer questions about running Apache Kafka, PostgreSQL and OpenSearch on Aiven.
 Use only the numbered passages below. Each one is labelled [platform] (Aiven documentation)
@@ -74,13 +78,38 @@ def build_prompt(question: str, passages: list[dict]) -> list[dict]:
             {"role": "user", "content": "\n\n".join(blocks) + f"\n\nQuestion: {question}"}]
 
 
+@app.get("/", response_class=HTMLResponse)
+def ui():
+    """A small page to ask questions and see the passages, the timings and the tokens."""
+    return UI
+
+
+@app.get("/config")
+def config():
+    return {"default_decoder": DECODER, "decoders": sorted(set(DECODERS + [DECODER]))}
+
+
+def rate_limit(request: Request):
+    """Fixed window per client address, counted in Valkey. Each answer costs decoder tokens."""
+    if not RATE_LIMIT or S["cache"] is None:
+        return
+    client = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    key = f"rate:{client}:{int(time.time() // 60)}"
+    count = S["cache"].incr(key)
+    if count == 1:
+        S["cache"].expire(key, 120)
+    if count > RATE_LIMIT:
+        raise HTTPException(429, f"rate limit: {RATE_LIMIT} questions per minute")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "encoder": MODEL_VERSION, "decoder": DECODER}
 
 
 @app.post("/ask")
-def ask(req: Ask):
+def ask(req: Ask, request: Request):
+    rate_limit(request)
     t0 = now_ms()
     request_id = str(uuid.uuid4())
     decoder = req.decoder or DECODER
@@ -118,7 +147,8 @@ def ask(req: Ask):
         "refused": answer.strip().lower().startswith("i don't know"),
         "cited": sorted({int(n) for n in re.findall(r"\[(\d+)\]", answer)}),
         "passages": [{k: p[k] for k in ("n", "chunk_id", "source_authority", "product", "url",
-                                        "found_by")} | {"score": round(p["score"], 5)}
+                                        "found_by", "heading_path")}
+                     | {"score": round(p["score"], 5), "snippet": " ".join(p["text"].split())[:320]}
                      for p in passages],
         "tokens": {"prompt": usage.prompt_tokens if usage else 0,
                    "completion": usage.completion_tokens if usage else 0},
@@ -148,7 +178,8 @@ def trace(request_id, req: Ask, out: dict, latency: dict, cache: str):
         "refused": int(out["refused"]),
         "conflict": int(any(len(v) == 2 for v in by_product.values())),
         "authority_used": ",".join(sorted({p["source_authority"] for p in used})),
-        "retrieved": json.dumps(out["passages"]),
+        "retrieved": json.dumps([{k: v for k, v in p.items() if k not in ("snippet", "heading_path")}
+                                 for p in out["passages"]]),
         "latency_encode_ms": round(latency.get("encode", 0), 1),
         "latency_retrieve_ms": round(latency.get("retrieve", 0), 1),
         "latency_first_token_ms": round(latency.get("first_token", 0), 1),
