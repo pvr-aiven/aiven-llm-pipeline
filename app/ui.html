@@ -108,6 +108,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// display only: drop heading anchors such as {#avn-cli-topic-update} and Markdown emphasis marks
+const tidy = t => (t || "").replace(/\s*\{#[^}]*\}/g, "").replace(/\*\*|`/g, "");
 const EXAMPLES = ["How do I add partitions to a Kafka topic?", "Where do I edit postgresql.conf?",
   "How do I install a plugin in OpenSearch?", "What does VACUUM do and when is it needed?",
   "How do I remove partitions from a Kafka topic?", "What is the weather in Helsinki today?"];
@@ -172,9 +174,9 @@ function render(r) {
     const top = el("div", "top");
     top.append(el("span", "n", "[" + p.n + "]"), el("span", "badge " + p.source_authority, p.source_authority), el("span", "badge", p.product));
     if (r.cited.includes(p.n)) top.append(el("span", "badge platform", "cited"));
-    top.append(el("span", "head", p.heading_path || p.chunk_id));
+    top.append(el("span", "head", tidy(p.heading_path) || p.chunk_id));
     d.append(top);
-    if (p.snippet) d.append(el("div", "snip", p.snippet));
+    if (p.snippet) d.append(el("div", "snip", tidy(p.snippet)));
     const meta = el("div", "meta");
     const found = Object.entries(p.found_by || {}).map(([k, rank]) => ({dense: "vector", bm25: "keywords", "os-hybrid": "hybrid"}[k] || k) + " rank " + rank).join(", ");
     meta.append("found by " + found + " · fusion score " + p.score + " · ");
